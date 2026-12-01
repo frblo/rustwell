@@ -73,7 +73,12 @@ impl LogicalLine {
     /// The source offset of a byte offset in the visible text. An offset at the seam between two
     /// text pieces is the start of the next piece for a range start, and the end of the previous
     /// piece for a range end (`is_end`).
+    ///
+    /// The offset at the very end of the visible text is the end of the last text piece for both a
+    /// start and an end, so that an empty range there stays empty rather than reaching past a
+    /// trailing removed fragment.
     fn source_offset(&self, mut offset: usize, is_end: bool) -> usize {
+        let mut last_text_end = None;
         for segment in &self.segments {
             let Segment::Text(span) = segment else {
                 continue;
@@ -83,8 +88,12 @@ impl LogicalLine {
                 return span.start + offset;
             }
             offset -= len;
+            last_text_end = Some(span.end);
         }
-        self.range.end
+        match last_text_end {
+            Some(end) if offset == 0 => end,
+            _ => self.range.end,
+        }
     }
 }
 
@@ -581,6 +590,23 @@ mod tests {
     fn source_range_spanning_a_removed_fragment_includes_it() {
         let src = "a[[n]]b";
         assert_eq!(mapped(src, &[Range::from(0..2)]), [src]);
+    }
+
+    #[test]
+    fn empty_source_range_at_the_end_before_a_trailing_note_stays_empty() {
+        // The visible text is "#", the empty range sits right after it.
+        let line = &scan("#[[x]]").lines[0];
+        let visible = Range::from(1..1);
+        let in_source = Range::from(1..1);
+        assert_eq!(line.source_range(visible), in_source);
+    }
+
+    #[test]
+    fn empty_source_range_at_the_end_before_a_trailing_boneyard_stays_empty() {
+        let line = &scan("#/* x */").lines[0];
+        let visible = Range::from(1..1);
+        let in_source = Range::from(1..1);
+        assert_eq!(line.source_range(visible), in_source);
     }
 
     #[test]

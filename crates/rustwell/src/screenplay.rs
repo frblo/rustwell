@@ -8,7 +8,6 @@ use crate::rich_string::RichString;
 /// A (very flat) abstract syntax tree consisting of the entirety of a screenplay as well as the
 /// information for the title page of the screenplay.
 ///
-/// Contains both a [`Option<TitlePage>`] and a [`Vec<Element>`], which are the screenplay components.
 /// Notes and boneyards are not part of the elements, they are kept as separate lists
 /// positioned in the source.
 #[derive(Debug, PartialEq, Eq, Clone, Hash, Default)]
@@ -28,6 +27,9 @@ pub type SourceRange = Range<usize>;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Span<T> {
     /// Byte range of this part in the original source.
+    ///
+    /// Notes and boneyards inside the part are included in the range, even though
+    /// they are not part of `inner`.
     pub span: SourceRange,
     pub inner: T,
 }
@@ -216,7 +218,7 @@ pub enum DialogueElement {
 /// Fountain spec defines some common entries, these have functions to access
 /// them. But other `Key: value` entries are also stored.
 ///
-/// A key that is repeated gives repeated entries, which [`TitlePage::values`] 
+/// A key that is repeated gives repeated entries, which [`TitlePage::values`]
 /// reads as one block of values. This means `Title: A` followed by `Title: B`
 /// means the same as `Title:` with `A` and `B` indented below.
 ///
@@ -238,7 +240,7 @@ pub struct TitleEntry {
 impl TitleEntry {
     /// If this entry's key is `key`.
     ///
-    /// Matching ignores ASCII case and surrounding whitespace, treats runs of 
+    /// Matching ignores ASCII case and surrounding whitespace, treats runs of
     /// whitespace inside the key as one space, and counts `Author` and
     /// `Authors` as the same key.
     pub fn is_key(&self, key: &str) -> bool {
@@ -248,7 +250,7 @@ impl TitleEntry {
 
 impl TitlePage {
     /// Whether the page has any entry the exporters display,
-    /// which are the ones defined in the Fountian spec.
+    /// which are the ones defined in the Fountain spec.
     pub fn has_displayed_entries(&self) -> bool {
         self.title()
             .chain(self.credit())

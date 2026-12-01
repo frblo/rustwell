@@ -442,7 +442,10 @@ impl<'a> Parser<'a> {
             line.range,
         ));
 
-        self.lines.next();
+        if !forced {
+            self.lines.next();
+        }
+
         true
     }
 
@@ -1214,6 +1217,22 @@ no",
                 ]
             })]
         );
+
+        test_screenplay!(
+            not_forced_header_consumes_next_line,
+            ".FORCED\nAction line.",
+            [
+                Element::Heading {
+                    forced: true,
+                    text: span("FORCED".into()),
+                    number: None,
+                },
+                Element::Action {
+                    forced: false,
+                    lines: lines(&["Action line."])
+                }
+            ]
+        );
     }
 
     /// Tests the byte ranges the parser attaches to what it parses.
@@ -1478,6 +1497,12 @@ no",
         fn section_heading_leaves_out_the_hashes() {
             assert_eq!(text_source("# Act 1"), "Act 1");
             assert_eq!(text_source("##Montage"), "Montage");
+        }
+
+        #[test]
+        fn empty_section_heading_before_a_trailing_note_has_an_empty_range() {
+            assert_eq!(text_source("#[[x]]"), "");
+            assert_eq!(text_source("#/* x */"), "");
         }
 
         #[test]
